@@ -19,8 +19,8 @@ local MIN_PORTION, MAX_PORTION = 1, 40
 -- must be RENAMED, not just edited: try_update_metadata matches on the name,
 -- and asked to move a device to the name it is already on the platform
 -- reports success and does nothing, so edits never reach a paired device.
-local PROFILE_NAME = "tuya-feeder-v4"
-local PROFILE_REV = 4
+local PROFILE_NAME = "tuya-feeder-v5"
+local PROFILE_REV = 5
 
 --- Copy-and-paste picks up stray spaces and newlines, and a local key with
 --- one on the end is not 16 bytes any more, which fails as an encryption

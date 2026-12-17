@@ -23,6 +23,20 @@ changes, or the app silently draws nothing. None of that applies here, and
 the Aqara pet feeder speaks the same two capabilities, so two different
 feeders read the same way in the app.
 
+Both directions have been measured on the real device: reading (state and the
+amount last dispensed) and writing (a **Feed** press turning the auger).
+
+### Which portion a Feed press uses
+
+The driver adopts the amount the device itself is holding. Every poll reads
+data point 3 (`manual_feed`, the last amount the device was told to dispense)
+and remembers it, so the driver and the Tuya app agree after a feed started
+from either one. Change it with the portion slider before pressing **Feed**,
+not after.
+
+**The Feed button does not ask for confirmation.** It dispenses immediately,
+with whatever portion is currently stored.
+
 ## What it does not give you
 
 **There is no food-level reading.** The device does not report whether the

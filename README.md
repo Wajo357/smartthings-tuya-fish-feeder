@@ -66,6 +66,24 @@ to a feed button.
 to `idle`: a finished portion leaves the feeder idle, and there is no separate
 "finished" state to show.
 
+## The feeding schedule stays in the Tuya app
+
+The Tuya app's *Feed Plans* screen is stored on the device, in data point 1
+(`meal_plan`), as an opaque binary blob. This driver does not write it, and
+cannot without first working out its format.
+
+That is not much of a loss, and arguably the right place for it. A schedule
+held on the device runs whether or not the hub, this driver or the internet
+are working. Moved into a SmartThings routine, a feeding would depend on all
+three.
+
+Use SmartThings routines for the **conditional** feeds instead — away from
+home, a button press, a condition the device cannot know about. Two actions
+are available: set the portion, then start feeding.
+
+**The device's own schedule and a SmartThings routine do not know about each
+other.** Put the same time in both and the animal is fed twice.
+
 ## Setting it up
 
 ### 1. Get the local key

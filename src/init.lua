@@ -19,12 +19,41 @@ local MIN_PORTION, MAX_PORTION = 1, 40
 -- must be RENAMED, not just edited: try_update_metadata matches on the name,
 -- and asked to move a device to the name it is already on the platform
 -- reports success and does nothing, so edits never reach a paired device.
-local PROFILE_NAME = "tuya-feeder-v1"
-local PROFILE_REV = 1
+local PROFILE_NAME = "tuya-feeder-v2"
+local PROFILE_REV = 2
+
+--- Copy-and-paste picks up stray spaces and newlines, and a local key with
+--- one on the end is not 16 bytes any more, which fails as an encryption
+--- error rather than as anything that points at the setting.
+local function trim(value)
+    if type(value) ~= "string" then return value end
+    return (value:gsub("^%s+", ""):gsub("%s+$", ""))
+end
 
 local function settings(device)
     local p = device.preferences or {}
-    return p.ipAddress, p.deviceId, p.localKey
+    return trim(p.ipAddress), trim(p.deviceId), trim(p.localKey)
+end
+
+--- The local key arrived nine bytes long once, cut mid-value, because the
+--- profile left the text preferences without an explicit maxLength and the
+--- platform applied a short default. This reports the shape of what actually
+--- arrives -- length and the two end characters, not the key itself -- so a
+--- short key is read off the log instead of guessed at again.
+local function report_key_shape(device, key)
+    if type(key) ~= "string" then
+        log.warn("local key setting is empty")
+        return
+    end
+    local shape = #key .. " bytes"
+    if #key > 0 then
+        shape = shape .. ", starts '" .. key:sub(1, 1) .. "', ends '" .. key:sub(-1) .. "'"
+    end
+    if #key == 16 then
+        log.info("local key looks right: " .. shape)
+    else
+        log.warn("local key is the wrong length (" .. shape .. "); a Tuya local key is 16 bytes")
+    end
 end
 
 local function configured(device)
@@ -90,6 +119,7 @@ local function poll(device)
         return
     end
     local ip, id, key = settings(device)
+    report_key_shape(device, key)
     local dps, err = tuya.query(ip, id, key)
     if not dps then
         log.warn("could not read the feeder: " .. tostring(err))

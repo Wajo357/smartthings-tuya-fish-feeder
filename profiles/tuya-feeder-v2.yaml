@@ -1,0 +1,59 @@
+name: tuya-feeder-v2
+components:
+- id: main
+  capabilities:
+  - id: feederOperatingState
+    version: 1
+  - id: feederPortion
+    version: 1
+  - id: refresh
+    version: 1
+preferences:
+- name: ipAddress
+  title: IP Address
+  description: Local IP address of the feeder. Reserve it in DHCP.
+  required: true
+  preferenceType: string
+  definition:
+    stringType: text
+    minLength: 0
+    maxLength: 64
+    default: ""
+- name: deviceId
+  title: Device ID
+  description: Tuya device id, from the Tuya IoT platform.
+  required: true
+  preferenceType: string
+  definition:
+    stringType: text
+    minLength: 0
+    maxLength: 64
+    default: ""
+- name: localKey
+  title: Local Key
+  description: Tuya local key. Treat it like a password. It changes if the device is reset or re-paired.
+  required: true
+  preferenceType: string
+  definition:
+    stringType: text
+    minLength: 0
+    maxLength: 64
+    default: ""
+- name: defaultPortion
+  title: Default portion (servings)
+  description: How much one feed dispenses when no portion has been set.
+  required: false
+  preferenceType: integer
+  definition:
+    minimum: 1
+    maximum: 40
+    default: 1
+- name: pollingInterval
+  title: Polling interval (seconds)
+  description: How often the driver reads the device state.
+  required: false
+  preferenceType: integer
+  definition:
+    minimum: 30
+    maximum: 600
+    default: 60

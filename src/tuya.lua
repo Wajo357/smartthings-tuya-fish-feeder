@@ -5,7 +5,12 @@
 --- first; this module does not implement that and says so rather than
 --- failing in a confusing way further down.
 
-local socket = require "socket"
+-- Edge drivers run on cosock's cooperative scheduler, and network calls have
+-- to go through it. The plain luasocket module blocks the whole driver thread
+-- instead of yielding, which showed up here as every connect timing out while
+-- the same device answered a PC in 0.01s.
+local cosock = require "cosock"
+local socket = cosock.socket
 local json = require "st.json"
 local security = require "st.security"
 local log = require "log"
@@ -21,7 +26,73 @@ local VERSION_HEADER = "3.3"
 local CMD_CONTROL = 7
 local CMD_DP_QUERY = 10
 
-local AES_OPTIONS = { cipher = "aes128-ecb", padding = true }
+-- AES-128-ECB. st.security is OpenSSL-backed but the set of cipher names it
+-- accepts is not documented, and "aes128-ecb" may not be among them. Rather
+-- than depend on it, encrypt_ecb falls back to building ECB out of CBC:
+-- with a zero IV and one block at a time, CBC *is* ECB, because the only
+-- difference between the two is that CBC xors each block with the previous
+-- ciphertext. Which path worked is logged once, so this stops being a guess.
+local BLOCK = 16
+local ZERO_IV = string.rep("\0", BLOCK)
+local ecb_supported = nil  -- nil = not yet tried, true/false once measured
+
+local function pkcs7_pad(data)
+    local pad = BLOCK - (#data % BLOCK)
+    return data .. string.rep(string.char(pad), pad)
+end
+
+local function pkcs7_unpad(data)
+    if #data == 0 then return data end
+    local pad = string.byte(data, #data)
+    if pad < 1 or pad > BLOCK or pad > #data then return data end
+    return data:sub(1, #data - pad)
+end
+
+local function try_native(fn, data, key, cipher, padding)
+    local ok, out = pcall(fn, data, key, { cipher = cipher, padding = padding })
+    if ok and out then return out end
+    return nil, out
+end
+
+local function blockwise(fn, data, key)
+    local parts = {}
+    for i = 1, #data, BLOCK do
+        local block = data:sub(i, i + BLOCK - 1)
+        if #block < BLOCK then return nil, "input is not a whole number of blocks" end
+        local ok, out = pcall(fn, block, key, { cipher = "aes128-cbc", iv = ZERO_IV, padding = false })
+        if not ok or not out then return nil, tostring(out) end
+        parts[#parts + 1] = out:sub(1, BLOCK)
+    end
+    return table.concat(parts)
+end
+
+local function encrypt_ecb(plain, key)
+    if ecb_supported ~= false then
+        local out, err = try_native(security.encrypt_bytes, plain, key, "aes128-ecb", true)
+        if out then
+            if ecb_supported == nil then
+                ecb_supported = true
+                log.info("AES: st.security accepts aes128-ecb")
+            end
+            return out
+        end
+        if ecb_supported == nil then
+            ecb_supported = false
+            log.info("AES: aes128-ecb refused (" .. tostring(err) .. "); using CBC with a zero IV per block")
+        end
+    end
+    return blockwise(security.encrypt_bytes, pkcs7_pad(plain), key)
+end
+
+local function decrypt_ecb(cipher_text, key)
+    if ecb_supported ~= false then
+        local out = try_native(security.decrypt_bytes, cipher_text, key, "aes128-ecb", true)
+        if out then return out end
+    end
+    local out, err = blockwise(security.decrypt_bytes, cipher_text, key)
+    if not out then return nil, err end
+    return pkcs7_unpad(out)
+end
 
 -- CRC-32 (IEEE 802.3), built once on load. Tuya frames carry it unmasked.
 local CRC_TABLE = {}
@@ -103,8 +174,8 @@ local function decrypt_payload(payload, key)
     if payload:sub(1, 3) == VERSION_HEADER then
         payload = payload:sub(16)
     end
-    local ok, plain = pcall(security.decrypt_bytes, payload, key, AES_OPTIONS)
-    if not ok or not plain then return nil end
+    local plain = decrypt_ecb(payload, key)
+    if not plain then return nil end
     return plain
 end
 
@@ -113,9 +184,9 @@ end
 --- reliably, and the device drops idle connections anyway.
 local function request(ip, key, command, payload_table, sequence)
     local plain = json.encode(payload_table)
-    local ok, encrypted = pcall(security.encrypt_bytes, plain, key, AES_OPTIONS)
-    if not ok or not encrypted then
-        return nil, "could not encrypt the request; the local key is probably not 16 bytes"
+    local encrypted, enc_err = encrypt_ecb(plain, key)
+    if not encrypted then
+        return nil, "could not encrypt the request (key is " .. #key .. " bytes): " .. tostring(enc_err)
     end
 
     -- Writes carry the version header; plain queries do not.
@@ -126,7 +197,7 @@ local function request(ip, key, command, payload_table, sequence)
 
     local sock, err = socket.tcp()
     if not sock then return nil, "no socket: " .. tostring(err) end
-    sock:settimeout(5)
+    sock:settimeout(8)
 
     local connected, cerr = sock:connect(ip, PORT)
     if not connected then

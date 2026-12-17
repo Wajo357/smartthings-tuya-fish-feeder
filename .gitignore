@@ -1,0 +1,11 @@
+# Tuya credentials written by the tinytuya wizard. These carry the LOCAL KEY
+# in plain text. Never commit them.
+devices.json
+snapshot.json
+tinytuya.json
+tuya-raw.json
+*.key
+
+# Everything else that is generated or scratch
+*.zip
+*.log

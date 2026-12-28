@@ -15,12 +15,6 @@ local FEED_INTERVAL_SECONDS = 8 -- wait for one activation to finish
 local DEFAULT_PORTION = 1
 local MIN_PORTION, MAX_PORTION = 1, 40
 
--- Bump both of these together whenever profiles/*.yaml changes. The profile
--- must be RENAMED, not just edited: try_update_metadata matches on the name,
--- and asked to move a device to the name it is already on the platform
--- reports success and does nothing, so edits never reach a paired device.
-local PROFILE_NAME = "tuya-feeder-v6"
-local PROFILE_REV = 6
 
 --- Copy-and-paste picks up stray spaces and newlines, and a local key with
 --- one on the end is not 16 bytes any more, which fails as an encryption
@@ -148,23 +142,8 @@ local function stop_feeding(device)
     end
 end
 
---- A device stays on the profile version it was created with. Updating the
---- driver does not move it, and for an already paired device the hub sends
---- infoChanged rather than init, so this runs from both.
-local function ensure_current_profile(device)
-    if device:get_field("profile_rev") == PROFILE_REV then return end
-    local ok, err = pcall(function()
-        device:try_update_metadata({ profile = PROFILE_NAME })
-    end)
-    if ok then
-        device:set_field("profile_rev", PROFILE_REV, { persist = true })
-    else
-        log.warn("could not move the device to the current profile: " .. tostring(err))
-    end
-end
 
 local function device_init(driver, device)
-    ensure_current_profile(device)
     if configured(device) then
         poll(device)
         start_polling(driver, device)
@@ -180,7 +159,6 @@ local function device_removed(_, device)
 end
 
 local function info_changed(driver, device, _, _)
-    ensure_current_profile(device)
     if configured(device) then
         poll(device)
         start_polling(driver, device)

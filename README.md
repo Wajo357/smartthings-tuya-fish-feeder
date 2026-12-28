@@ -63,7 +63,7 @@ Avoid creating a duplicate schedule in the Tuya app at the same time, because th
 
 ## Install the SmartThings Edge driver
 
-Enroll your Hub in the [Wajo357 SmartThings Edge Drivers channel](https://bestow-regional.api.smartthings.com/invite/o3jVLzv53R2V). After accepting the invitation, install **Tuya Fish Feeder (Local)** on the Hub, then choose **Add device, Scan nearby** in SmartThings.
+Enroll your Hub in the [Wajo357 SmartThings Edge Drivers channel](https://bestow-regional.api.smartthings.com/invite/WnlLK5ZN3B2K). After accepting the invitation, install **Tuya Fish Feeder (Local)** on the Hub, then choose **Add device, Scan nearby** in SmartThings.
 
 The channel also contains other Wajo357 Edge drivers; use the driver named **Tuya Fish Feeder (Local)**.
 

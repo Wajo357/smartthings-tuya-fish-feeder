@@ -21,6 +21,8 @@ changes, or the app silently draws nothing. None of that applies here, and
 the Aqara pet feeder speaks the same two capabilities, so two different
 feeders read the same way in the app.
 
+SmartThings labels the standard operating-state capability as Pet feeder even though this device is a fish feeder. The SmartThings device label is Tuya Fish Feeder; the standard capability wording cannot be renamed by the driver.
+
 The driver has been adapted for the live ygwsq feeder rather than the older cwwsq pet-feeder schema.
 
 ### Which amount a Feed action uses
@@ -109,6 +111,8 @@ nearby**. One device is created. Open its settings and fill in:
 - **Device ID** — from the Tuya platform, or from `devices.json`
 - **Local Key** — from `devices.json`
 
+The Device ID is case-sensitive and must be copied exactly. A mistyped ID can leave the device showing Online because the IP is reachable, while feed commands still target the wrong Tuya device.
+
 It appears offline until all three are filled in; that is deliberate, rather
 than reporting a device it cannot reach as present.
 
@@ -130,11 +134,12 @@ The `mapping` is Tuya's own name for each number. If yours differs from the
 table above, the constants at the top of `src/init.lua` are the only place
 that needs changing.
 
-## Protocol notes
-
 Tuya 3.3 is the straightforward version: AES-128-ECB with the local key used
-directly, a CRC-32 over each frame, and no session negotiation. Versions 3.4
-and 3.5 negotiate a session key first; **this driver does not implement that**
+directly, a CRC-32 over each frame, and no session negotiation. Control writes
+include gwId, devId, and uid; omitting gwId can make a Tuya 3.3 feeder
+acknowledge poorly or ignore the feed command. Versions 3.4 and 3.5 negotiate
+a session key first; **this driver does not implement that** and says so plainly
+rather than failing in a confusing way.
 and says so plainly rather than failing in a confusing way.
 
 Each request opens a TCP connection to port 6668, sends one frame, reads the

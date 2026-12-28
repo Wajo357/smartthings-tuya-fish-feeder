@@ -130,11 +130,11 @@ print(dev.status())
 print(d.get("mapping"))
 ```
 
-The `mapping` is Tuya's own name for each number. If yours differs from the
-table above, the constants at the top of `src/init.lua` are the only place
-## Protocol notes
+The mapping is Tuya's own name for each number. If yours differs from the table
+above, the constants at the top of src/init.lua are the only place that needs
+changing.
 
-that needs changing.
+## Protocol notes
 
 Tuya 3.3 is the straightforward version: AES-128-ECB with the local key used
 directly, a CRC-32 over each frame, and no session negotiation. Control writes
@@ -143,10 +143,8 @@ acknowledge poorly or ignore the feed command. Versions 3.4 and 3.5 negotiate
 a session key first; **this driver does not implement that** and says so plainly
 rather than failing in a confusing way.
 
-Each request opens a TCP connection to port 6668, sends one frame, reads the
-answer and closes. The device drops idle connections anyway, so holding one
-open buys nothing.
+Each request opens a TCP connection to port 6668, sends one frame, reads the answer and closes. The device drops idle connections anyway, so holding one open buys nothing.
 
 ## Licence
 
-The driver code here is mine to license; see `LICENSE`.
+The driver code here is mine to license; see LICENSE.

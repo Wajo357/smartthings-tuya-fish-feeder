@@ -132,6 +132,8 @@ print(d.get("mapping"))
 
 The `mapping` is Tuya's own name for each number. If yours differs from the
 table above, the constants at the top of `src/init.lua` are the only place
+## Protocol notes
+
 that needs changing.
 
 Tuya 3.3 is the straightforward version: AES-128-ECB with the local key used
@@ -140,7 +142,6 @@ include gwId, devId, and uid; omitting gwId can make a Tuya 3.3 feeder
 acknowledge poorly or ignore the feed command. Versions 3.4 and 3.5 negotiate
 a session key first; **this driver does not implement that** and says so plainly
 rather than failing in a confusing way.
-and says so plainly rather than failing in a confusing way.
 
 Each request opens a TCP connection to port 6668, sends one frame, reads the
 answer and closes. The device drops idle connections anyway, so holding one

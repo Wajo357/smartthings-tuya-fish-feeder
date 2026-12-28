@@ -1,7 +1,7 @@
 name: Tuya Fish Feeder (Local)
 packageKey: tuya-pet-feeder-local
 description: 'Tuya Wi-Fi pet feeder (ygwsq fish tank feeders) over the local network using the Tuya 3.3 protocol: manual feeding, feeding state and selectable repeated activations. No cloud.'
-vendorSupportInformation: 'https://github.com/ertlabs/smartthings-tuya-pet-feeder'
+vendorSupportInformation: 'https://github.com/Wajo357/smartthings-tuya-fish-feeder'
 permissions:
   lan: {}
   discovery: {}

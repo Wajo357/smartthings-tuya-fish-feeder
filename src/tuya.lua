@@ -250,7 +250,7 @@ function M.set(ip, device_id, key, dp, value)
     local dps = {}
     dps[tostring(dp)] = value
     local result, err = request(ip, key, CMD_CONTROL, {
-        devId = device_id, uid = device_id, t = tostring(os.time()), dps = dps,
+        gwId = device_id, devId = device_id, uid = device_id, t = tostring(os.time()), dps = dps,
     }, 2)
     -- A write is acknowledged with an empty payload as often as with data,
     -- so "no data points could be read" is not a failure here.

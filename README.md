@@ -1,19 +1,17 @@
-# Tuya Pet Feeder (Local) — SmartThings Edge driver
+# Tuya Fish Feeder (Local) — SmartThings Edge driver
 
 A SmartThings Edge driver for Tuya Wi-Fi pet feeders, talking to the device
 **over the local network** with the Tuya 3.3 protocol. The Tuya cloud is used
 once, to read the device's local key, and never again at runtime.
 
-Written against a **PAF-40PCS-WBR3** (Tuya product category `cwwsq`). Other
-feeders in the same category are likely to work, but see *Check your own data
-points* below before assuming it.
+Written for the Tuya Fish Tank Feeder (Universal Version), product category ygwsq. Confirm the data points on any other feeder model before trusting the mapping.
 
 ## What it gives you
 
 | Capability | What it does |
 |---|---|
 | `feederOperatingState` | Shows `idle` / `feeding`, and a **Feed** button |
-| `feederPortion` | How much the last feed actually dispensed, and the portion the next one will use |
+| feederPortion | Number of feed activations sent by the next Feed action |
 | `refresh` | Read the device now |
 
 These are **standard SmartThings capabilities**, not custom ones. That matters
@@ -23,19 +21,13 @@ changes, or the app silently draws nothing. None of that applies here, and
 the Aqara pet feeder speaks the same two capabilities, so two different
 feeders read the same way in the app.
 
-Both directions have been measured on the real device: reading (state and the
-amount last dispensed) and writing (a **Feed** press turning the auger).
+The driver has been adapted for the live ygwsq feeder rather than the older cwwsq pet-feeder schema.
 
-### Which portion a Feed press uses
+### Which amount a Feed action uses
 
-The driver adopts the amount the device itself is holding. Every poll reads
-data point 3 (`manual_feed`, the last amount the device was told to dispense)
-and remembers it, so the driver and the Tuya app agree after a feed started
-from either one. Change it with the portion slider before pressing **Feed**,
-not after.
+The portion control stores 1 to 40 feed activations. A Feed action sends DP 1 true once per activation, with an eight-second pause between activations so the auger can complete each cycle. A second Feed action is ignored while the sequence is already running.
 
-**The Feed button does not ask for confirmation.** It dispenses immediately,
-with whatever portion is currently stored.
+**The Feed button does not ask for confirmation.** It starts dispensing immediately with the currently selected activation count.
 
 ## What it does not give you
 
@@ -49,54 +41,23 @@ either. If the auger sticks, nothing in the standard set says so.
 Both of these were checked against the device's own data point list, not
 assumed from the product category.
 
-### The one loose end: data point 14
-
-The device reports a data point numbered **14** that is absent from Tuya's own
-name map. It read `0` at every poll during development. It could be the fault
-or hopper signal the documented set lacks, or it could be unrelated.
-
-Rather than guess, the driver **logs its value on every poll**. If you ever
-see the feeder jam or run empty, check the driver log around that moment: if
-DP 14 moved, that is what it means, and it can then be mapped properly.
 
 ## Data points
 
-Read from the device itself with `tinytuya`, not from the generic category
-template:
+The live ygwsq fish tank feeder exposes two data points in the local snapshot:
 
-| DP | Name | Type | Range | Used for |
-|---|---|---|---|---|
-| 1 | `meal_plan` | Raw | — | Not exposed — an opaque schedule blob |
-| 3 | `manual_feed` | Integer | 1–40 | Written to dispense |
-| 4 | `feed_state` | Enum | `standby` / `feeding` / `done` | Operating state |
-| 9 | `factory_reset` | Boolean | — | **Deliberately not exposed** |
-| 14 | *unknown* | Integer | — | Logged only |
-| 15 | `feed_report` | Integer | 0–40 | Amount actually dispensed |
+| DP | Type | Used for |
+|---|---|---|
+| 1 | Boolean | Manual feed trigger and current feeding state |
+| 6 | Integer | Reported by the feeder, but not used as a portion or countdown |
 
-`factory_reset` is left out on purpose. It is not a button that belongs next
-to a feed button.
+The standard SmartThings feederPortion value is stored by the driver. It is the number of separate DP 1 activations that one Feed action sends, not a value read from the feeder.
 
-`feed_state` has three values and the capability has two, so `done` is mapped
-to `idle`: a finished portion leaves the feeder idle, and there is no separate
-"finished" state to show.
+## SmartThings scheduling
 
-## The feeding schedule stays in the Tuya app
+Use a SmartThings routine to run the feeder at a chosen time or condition. Set the feed amount first, then run the Feed action. The driver performs the selected number of activations; no countdown capability is required.
 
-The Tuya app's *Feed Plans* screen is stored on the device, in data point 1
-(`meal_plan`), as an opaque binary blob. This driver does not write it, and
-cannot without first working out its format.
-
-That is not much of a loss, and arguably the right place for it. A schedule
-held on the device runs whether or not the hub, this driver or the internet
-are working. Moved into a SmartThings routine, a feeding would depend on all
-three.
-
-Use SmartThings routines for the **conditional** feeds instead — away from
-home, a button press, a condition the device cannot know about. Two actions
-are available: set the portion, then start feeding.
-
-**The device's own schedule and a SmartThings routine do not know about each
-other.** Put the same time in both and the animal is fed twice.
+Avoid creating a duplicate schedule in the Tuya app at the same time, because the Tuya schedule and SmartThings routine are independent.
 
 ## Setting it up
 

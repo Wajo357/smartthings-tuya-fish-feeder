@@ -1,6 +1,6 @@
-name: 'Tuya Pet Feeder (Local)'
-packageKey: 'tuya-pet-feeder-local'
-description: 'Tuya Wi-Fi pet feeder (PAF-40PCS-WBR3 and other cwwsq feeders) over the local network using the Tuya 3.3 protocol: manual feeding, feeding state and the amount actually dispensed. No cloud.'
+name: Tuya Fish Feeder (Local)
+packageKey: tuya-pet-feeder-local
+description: 'Tuya Wi-Fi pet feeder (ygwsq fish tank feeders) over the local network using the Tuya 3.3 protocol: manual feeding, feeding state and selectable repeated activations. No cloud.'
 vendorSupportInformation: 'https://github.com/ertlabs/smartthings-tuya-pet-feeder'
 permissions:
   lan: {}

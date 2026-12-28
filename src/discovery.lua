@@ -16,11 +16,11 @@ function M.handle_discovery(driver, _, should_continue)
     driver:try_create_device({
         type = "LAN",
         device_network_id = "tuya-feeder-" .. os.time(),
-        label = "Tuya Pet Feeder",
-        profile = "tuya-feeder-v5",
+        label = "Tuya Fish Feeder",
+        profile = "tuya-feeder-v6",
         manufacturer = "Tuya",
-        model = "PAF-40PCS-WBR3",
-        vendor_provided_label = "Tuya Pet Feeder",
+        model = "ygwsq",
+        vendor_provided_label = "Tuya Fish Feeder",
     })
 end
 

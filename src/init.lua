@@ -8,9 +8,9 @@ local tuya = require "tuya"
 -- Data points, taken from the device itself (tinytuya name map + live query),
 -- not from the generic `cwwsq` template. DP 14 is reported by the device but
 -- is absent from Tuya's own name map; see tuya.describe_unknown.
-local DP_MANUAL_FEED = 3   -- integer 1..40, write to dispense that many portions
-local DP_FEED_STATE = 4    -- enum standby / feeding / done
-local DP_FEED_REPORT = 15  -- integer 0..40, how much actually came out
+local DP_MANUAL_FEED = 1   -- boolean true to dispense (ygwsq fish tank feeder)
+local DP_FEED_STATE = 1    -- boolean true = feeding / false = idle
+local FEED_INTERVAL_SECONDS = 8 -- wait for one activation to finish
 
 local DEFAULT_PORTION = 1
 local MIN_PORTION, MAX_PORTION = 1, 40
@@ -19,8 +19,8 @@ local MIN_PORTION, MAX_PORTION = 1, 40
 -- must be RENAMED, not just edited: try_update_metadata matches on the name,
 -- and asked to move a device to the name it is already on the platform
 -- reports success and does nothing, so edits never reach a paired device.
-local PROFILE_NAME = "tuya-feeder-v5"
-local PROFILE_REV = 5
+local PROFILE_NAME = "tuya-feeder-v6"
+local PROFILE_REV = 6
 
 --- Copy-and-paste picks up stray spaces and newlines, and a local key with
 --- one on the end is not 16 bytes any more, which fails as an encryption
@@ -40,7 +40,7 @@ end
 --- platform applied a short default. This reports the shape of what actually
 --- arrives -- length and the two end characters, not the key itself -- so a
 --- short key is read off the log instead of guessed at again.
-local function report_key_shape(device, key)
+local function report_key_shape(_, key)
     if type(key) ~= "string" then
         log.warn("local key setting is empty")
         return
@@ -96,23 +96,15 @@ local function emit_from_dps(device, dps)
     if not dps then return end
     tuya.describe_unknown(dps)
 
-    if dps[tostring(DP_FEED_STATE)] ~= nil then
-        emit_state(device, dps[tostring(DP_FEED_STATE)])
+    local st_val = dps[tostring(DP_FEED_STATE)]
+    if type(st_val) == "boolean" then
+        device:emit_event(capabilities.feederOperatingState.feederOperatingState(st_val and "feeding" or "idle"))
+    elseif st_val ~= nil then
+        emit_state(device, st_val)
     end
 
-    local report = dps[tostring(DP_FEED_REPORT)]
-    if type(report) == "number" then
-        device:emit_event(capabilities.feederPortion.feedPortion({ value = report, unit = "servings" }))
-    end
-
-    -- The device remembers the last amount it was told to dispense; adopt it
-    -- so the driver and the Tuya app agree after a feed started from the app.
-    local commanded = dps[tostring(DP_MANUAL_FEED)]
-    if type(commanded) == "number" and commanded >= MIN_PORTION then
-        device:set_field("portion", clamp_portion(commanded), { persist = true })
-    end
+    device:emit_event(capabilities.feederPortion.feedPortion({ value = current_portion(device), unit = [[servings]] }))
 end
-
 local function poll(device)
     if not configured(device) then
         device:offline()
@@ -138,13 +130,22 @@ local function stop_polling(device)
     end
 end
 
-local function start_polling(driver, device)
+local function start_polling(_, device)
     stop_polling(device)
     local interval = (device.preferences or {}).pollingInterval or 60
     local timer = device.thread:call_on_schedule(interval, function()
         poll(device)
     end, "feeder poll")
     device:set_field("poll_timer", timer)
+end
+
+--- Cancel a pending multi-feed sequence before its next activation.
+local function stop_feeding(device)
+    local timer = device:get_field([[feed_timer]])
+    if timer then
+        device.thread:cancel_timer(timer)
+        device:set_field([[feed_timer]], nil)
+    end
 end
 
 --- A device stays on the profile version it was created with. Updating the
@@ -174,6 +175,7 @@ local function device_init(driver, device)
 end
 
 local function device_removed(_, device)
+    stop_feeding(device)
     stop_polling(device)
 end
 
@@ -183,43 +185,66 @@ local function info_changed(driver, device, _, _)
         poll(device)
         start_polling(driver, device)
     else
+        stop_feeding(device)
         stop_polling(device)
         device:offline()
     end
 end
 
---- Dispense the stored portion.
-local function start_feeding_handler(driver, device)
+local function feed_once(device, remaining)
     if not configured(device) then
-        log.warn("cannot feed: the IP address, device id or local key is missing")
+        device:set_field([[feed_timer]], nil)
+        device:emit_event(capabilities.feederOperatingState.feederOperatingState([[error]]))
         return
     end
     local ip, id, key = settings(device)
-    local portion = current_portion(device)
-    local ok, err = tuya.set(ip, id, key, DP_MANUAL_FEED, portion)
+    local ok, err = tuya.set(ip, id, key, DP_MANUAL_FEED, true)
     if not ok then
-        log.warn("the feed command failed: " .. tostring(err))
-        device:emit_event(capabilities.feederOperatingState.feederOperatingState("error"))
+        log.warn([[the feed command failed: ]] .. tostring(err))
+        device:set_field([[feed_timer]], nil)
+        device:emit_event(capabilities.feederOperatingState.feederOperatingState([[error]]))
         return
     end
-    device:emit_event(capabilities.feederOperatingState.feederOperatingState("feeding"))
-    -- The device needs a moment to turn the auger before the report is real.
-    device.thread:call_with_delay(6, function() poll(device) end, "feed follow-up")
+
+    device:emit_event(capabilities.feederOperatingState.feederOperatingState([[feeding]]))
+    remaining = remaining - 1
+    local timer = device.thread:call_with_delay(FEED_INTERVAL_SECONDS, function()
+        if remaining > 0 then
+            feed_once(device, remaining)
+        else
+            device:set_field([[feed_timer]], nil)
+            poll(device)
+        end
+    end, [[feed activation]])
+    device:set_field([[feed_timer]], timer)
 end
 
---- Set how much the next feed dispenses. The device takes the amount with
---- the command, so nothing is sent here; it is remembered for startFeeding.
-local function set_portion_handler(driver, device, command)
+--- Activate the feeder once per selected serving.
+local function start_feeding_handler(_driver, device)
+    if device:get_field([[feed_timer]]) then
+        log.warn([[feed sequence is already running]])
+        return
+    end
+    if not configured(device) then
+        log.warn([[cannot feed: the IP address, device id or local key is missing]])
+        return
+    end
+    feed_once(device, current_portion(device))
+end
+
+--- Set how many activations the next Feed action performs. The amount is sent
+--- only through repeated start-feeding commands.
+local function set_portion_handler(_driver, device, command)
     local portion = clamp_portion((command.args or {}).portion)
     device:set_field("portion", portion, { persist = true })
     device:emit_event(capabilities.feederPortion.feedPortion({ value = portion, unit = "servings" }))
 end
 
-local function refresh_handler(driver, device)
+local function refresh_handler(_driver, device)
     poll(device)
 end
 
-local driver = Driver("tuya-feeder", {
+local driver = Driver("tuya-fish-feeder", {
     discovery = discovery.handle_discovery,
     lifecycle_handlers = {
         init = device_init,

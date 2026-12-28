@@ -61,6 +61,12 @@ Use a SmartThings routine to run the feeder at a chosen time or condition. Set t
 
 Avoid creating a duplicate schedule in the Tuya app at the same time, because the Tuya schedule and SmartThings routine are independent.
 
+## Install the SmartThings Edge driver
+
+Enroll your Hub in the [Wajo357 SmartThings Edge Drivers channel](https://bestow-regional.api.smartthings.com/invite/o3jVLzv53R2V). After accepting the invitation, install **Tuya Fish Feeder (Local)** on the Hub, then choose **Add device, Scan nearby** in SmartThings.
+
+The channel also contains other Wajo357 Edge drivers; use the driver named **Tuya Fish Feeder (Local)**.
+
 ## Setting it up
 
 ### 1. Get the local key

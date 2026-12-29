@@ -1,4 +1,4 @@
-name: tuya-feeder-v8
+name: tuya-feeder-v7
 components:
 - id: main
   label: Feeder
@@ -10,7 +10,7 @@ components:
   - id: refresh
     version: 1
   categories:
-  - name: Switch
+  - name: Feeder
 - id: counter
   label: Refill Counter
   capabilities:

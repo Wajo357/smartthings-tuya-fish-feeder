@@ -17,7 +17,7 @@ function M.handle_discovery(driver, _, should_continue)
         type = "LAN",
         device_network_id = "tuya-feeder-" .. os.time(),
         label = "Tuya Fish Feeder",
-        profile = "tuya-feeder-v7",
+        profile = "tuya-feeder-v8",
         manufacturer = "Tuya",
         model = "ygwsq",
         vendor_provided_label = "Tuya Fish Feeder",

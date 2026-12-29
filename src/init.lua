@@ -29,7 +29,6 @@ local function emit_rotations(device, count)
     end
 end
 
-end
 
 local DEFAULT_PORTION = 1
 local MIN_PORTION, MAX_PORTION = 1, 40

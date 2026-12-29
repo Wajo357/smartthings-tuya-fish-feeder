@@ -1,0 +1,125 @@
+name: tuya-feeder-v7
+components:
+- id: main
+  label: Feeder
+  capabilities:
+  - id: feederOperatingState
+    version: 1
+  - id: feederPortion
+    version: 1
+  - id: refresh
+    version: 1
+  categories:
+  - name: Feeder
+- id: counter
+  label: Refill Counter
+  capabilities:
+  - id: yellowdrum27443.feederRotations
+    version: 1
+- id: reset
+  label: Reset Counter
+  capabilities:
+  - id: momentary
+    version: 1
+deviceConfig:
+  dashboard:
+    states:
+    - component: main
+      capability: feederOperatingState
+      version: 1
+    actions: []
+  detailView:
+  - component: main
+    capability: feederOperatingState
+    version: 1
+  - component: main
+    capability: feederPortion
+    version: 1
+    values:
+    - key: feedPortion.value
+      range: [1, 20]
+  - component: counter
+    capability: yellowdrum27443.feederRotations
+    version: 1
+  - component: reset
+    capability: momentary
+    version: 1
+  - component: main
+    capability: refresh
+    version: 1
+  automation:
+    conditions:
+    - component: main
+      capability: feederOperatingState
+      version: 1
+    - component: main
+      capability: feederPortion
+      version: 1
+      values:
+      - key: feedPortion.value
+        range: [1, 20]
+    - component: counter
+      capability: yellowdrum27443.feederRotations
+      version: 1
+    actions:
+    - component: main
+      capability: feederOperatingState
+      version: 1
+    - component: main
+      capability: feederPortion
+      version: 1
+      values:
+      - key: setPortion.portion
+        range: [1, 20]
+    - component: reset
+      capability: momentary
+      version: 1
+preferences:
+- name: ipAddress
+  title: IP Address
+  description: Local IP address of the feeder. Reserve it in DHCP.
+  required: true
+  preferenceType: string
+  definition:
+    stringType: text
+    minLength: 0
+    maxLength: 64
+    default: ""
+- name: deviceId
+  title: Device ID
+  description: Tuya device id, from the Tuya IoT platform.
+  required: true
+  preferenceType: string
+  definition:
+    stringType: text
+    minLength: 0
+    maxLength: 64
+    default: ""
+- name: localKey
+  title: Local Key
+  description: Tuya local key. Treat it like a password. It changes if the device is reset or re-paired.
+  required: true
+  preferenceType: string
+  definition:
+    stringType: text
+    minLength: 0
+    maxLength: 64
+    default: ""
+- name: defaultPortion
+  title: Feed amount (activations)
+  description: Number of feeder activations sent by one Feed action.
+  required: false
+  preferenceType: integer
+  definition:
+    minimum: 1
+    maximum: 20
+    default: 1
+- name: pollingInterval
+  title: Polling interval (seconds)
+  description: How often the driver reads the device state.
+  required: false
+  preferenceType: integer
+  definition:
+    minimum: 30
+    maximum: 600
+    default: 60

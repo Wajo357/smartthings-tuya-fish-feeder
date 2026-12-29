@@ -12,6 +12,25 @@ local DP_MANUAL_FEED = 1   -- boolean true to dispense (ygwsq fish tank feeder)
 local DP_FEED_STATE = 1    -- boolean true = feeding / false = idle
 local FEED_INTERVAL_SECONDS = 8 -- wait for one activation to finish
 
+local rotations_cap = capabilities["yellowdrum27443.feederRotations"]
+
+local function current_rotations(device)
+    local stored = device:get_field("rotations")
+    if type(stored) == "number" and stored >= 0 then return math.floor(stored) end
+    return 0
+end
+
+local function emit_rotations(device, count)
+    local evt = rotations_cap.rotations({ value = count, unit = "rotations" })
+    if device.profile and device.profile.components and device.profile.components.counter then
+        device:emit_component_event(device.profile.components.counter, evt)
+    else
+        device:emit_event(evt)
+    end
+end
+
+end
+
 local DEFAULT_PORTION = 1
 local MIN_PORTION, MAX_PORTION = 1, 40
 
@@ -100,6 +119,10 @@ local function emit_from_dps(device, dps)
     device:emit_event(capabilities.feederPortion.feedPortion({ value = current_portion(device), unit = [[servings]] }))
 end
 local function poll(device)
+    if device:get_field("feed_timer") then
+        log.debug("skipping poll while feed sequence is running")
+        return
+    end
     if not configured(device) then
         device:offline()
         return
@@ -144,6 +167,7 @@ end
 
 
 local function device_init(driver, device)
+    emit_rotations(device, current_rotations(device))
     if configured(device) then
         poll(device)
         start_polling(driver, device)
@@ -184,6 +208,9 @@ local function feed_once(device, remaining)
         return
     end
 
+    local next_rot = current_rotations(device) + 1
+    device:set_field("rotations", next_rot, { persist = true })
+    emit_rotations(device, next_rot)
     device:emit_event(capabilities.feederOperatingState.feederOperatingState([[feeding]]))
     remaining = remaining - 1
     local timer = device.thread:call_with_delay(FEED_INTERVAL_SECONDS, function()
@@ -218,7 +245,13 @@ local function set_portion_handler(_driver, device, command)
     device:emit_event(capabilities.feederPortion.feedPortion({ value = portion, unit = "servings" }))
 end
 
+local function reset_rotations_handler(_driver, device)
+    device:set_field("rotations", 0, { persist = true })
+    emit_rotations(device, 0)
+end
+
 local function refresh_handler(_driver, device)
+    emit_rotations(device, current_rotations(device))
     poll(device)
 end
 
@@ -235,6 +268,9 @@ local driver = Driver("tuya-fish-feeder", {
         },
         [capabilities.feederPortion.ID] = {
             [capabilities.feederPortion.commands.setPortion.NAME] = set_portion_handler,
+        },
+        [capabilities.momentary.ID] = {
+            [capabilities.momentary.commands.push.NAME] = reset_rotations_handler,
         },
         [capabilities.refresh.ID] = {
             [capabilities.refresh.commands.refresh.NAME] = refresh_handler,
